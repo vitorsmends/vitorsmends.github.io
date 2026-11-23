@@ -1,71 +1,79 @@
-/* Gallery Strip Minimalist Styles */
 .gallery-section {
   padding: 3rem 0;
 }
 
-.gallery-strip {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
+.field-gallery {
+  columns: 3;
+  column-gap: clamp(0.9rem, 2.5vw, 1.65rem);
+  padding: 0.35rem 0.25rem;
 }
 
-/* Oculta a barra de rolagem em navegadores modernos */
-.gallery-strip::-webkit-scrollbar {
-  height: 4px;
-}
-
-.gallery-strip::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.gallery-strip::-webkit-scrollbar-thumb {
-  background: var(--border, #e2ddd7);
-  border-radius: 2px;
-}
-
-.gallery-strip-item {
+.field-gallery figure {
   position: relative;
-  flex: 0 0 auto;
-  width: 180px;
-  height: 180px;
+  break-inside: avoid;
+  margin: 0 0 1.2rem;
   overflow: hidden;
-  border-radius: 6px;
-  border: 1px solid var(--border, #e2ddd7);
-  background-color: var(--white, #ffffff);
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: 0 4px 14px rgba(26, 58, 42, 0.12);
 }
 
-.gallery-strip-item img {
+.field-gallery figure:nth-child(3n + 1) {
+  margin-inline-end: 0.4rem;
+  transform: rotate(-1deg);
+}
+
+.field-gallery figure:nth-child(3n + 2) {
+  margin-inline-start: 0.45rem;
+  margin-block-end: 1.6rem;
+  transform: rotate(1deg);
+}
+
+.field-gallery figure:nth-child(3n) {
+  margin-inline: 0.2rem;
+  margin-block-end: 0.9rem;
+}
+
+.field-gallery img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.3s ease;
-  display: block;
+  height: auto;
 }
 
-/* Zoom discreto ao passar o mouse */
-.gallery-strip-item:hover img {
-  transform: scale(1.05);
-}
-
-/* Legenda limpa que surge suavemente */
-.gallery-strip-caption {
+.field-gallery figcaption {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  padding: 6px;
-  font-size: 0.75rem;
-  color: #ffffff;
-  background: rgba(0, 0, 0, 0.75);
-  text-align: center;
+  inset: auto 0 0;
+  padding: 0.65rem 0.8rem;
+  background: rgba(16, 30, 25, 0.88);
+  color: var(--white);
+  font-size: 0.875rem;
   opacity: 0;
-  transition: opacity 0.25s ease;
-  pointer-events: none;
+  transition: opacity 160ms ease;
 }
 
-.gallery-strip-item:hover .gallery-strip-caption {
+.field-gallery figure:hover figcaption,
+.field-gallery figure:focus figcaption {
   opacity: 1;
+}
+
+.field-gallery figure:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-gallery figcaption {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .field-gallery {
+    columns: 2;
+  }
+}
+
+@media (max-width: 360px) {
+  .field-gallery {
+    columns: 1;
+  }
 }
