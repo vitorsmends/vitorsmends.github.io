@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treinamento do Bibot</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1718;--panel:#142223;--ink:#eef5ed;--muted:#a4b9b4;--line:#2b4140;--accent:#94e9b7;--accent2:#efbb79}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{width:min(1200px,calc(100% - 2rem));margin:0 auto;padding:2.8rem 0} a{color:var(--accent)}
+h1{margin:.7rem 0 .35rem;font-size:clamp(2.1rem,7vw,4.1rem);letter-spacing:-.055em;line-height:1}
+h2{font-size:1.27rem;margin-block:2rem .8rem} h3{font-size:1rem;margin:0 0 .45rem}
+p{color:var(--muted);margin:.3rem 0 .8rem}.muted{color:var(--muted)}
+header{padding-bottom:1rem}.summary,.charts{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:.9rem;padding:1rem;min-width:0}
+.summary strong{display:block;font-size:1.45rem;margin-top:.3rem;font-variant-numeric:tabular-nums}
+progress{width:100%;height:.6rem;margin-top:1rem;accent-color:var(--accent)}
+canvas{width:100%;height:170px;display:block}.legend{font-size:.8rem;display:flex;gap:.8rem;flex-wrap:wrap;color:var(--muted)}
+legend{padding:0}.swatch{display:inline-block;width:.65em;height:.65em;border-radius:50%;margin-right:.3em}
+.table{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}
+th,td{padding:.7rem;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+</style>
+</head>
+<body><main>
+<header>
+<a href="/">Portfólio</a>
+<h1>Treinamento do Bibot</h1>
+<p>PPO para controle de marcha e velocidade no MuJoCo</p>
+</header>
+<div class="summary" aria-live="polite">
+<div class="panel"><span class="muted">Estado</span><strong id="status">Carregando</strong></div>
+<div class="panel"><span class="muted">Transições</span><strong id="steps">—</strong></div>
+<div class="panel"><span class="muted">Episódios concluídos</span><strong id="episodes">—</strong></div>
+<div class="panel"><span class="muted">Última publicação</span><strong id="updated">—</strong></div>
+</div>
+<progress id="progress" value="0" max="1" aria-label="Progresso no orçamento de transições"></progress>
+<p id="notice"></p>
+<h2>Fases do currículo</h2>
+<div class="panel table"><table><thead><tr>
+<th>Fase</th><th>Marco</th><th>Transições</th><th>Sucesso</th><th>Quedas</th><th>Erro (mm/s)</th>
+<th>Pelve (mm)</th><th>Passos confirmados (mm)</th>
+</tr></thead><tbody id="phases"></tbody></table></div>
+<h2>Controle e contato com o chão</h2>
+<div class="charts" id="motion"></div>
+<h2>Aprendizado da política</h2>
+<div class="charts" id="network"></div>
+</main>
+<script>
+const source = "https://raw.githubusercontent.com/vitorsmends/vitorsmends.github.io/refs/heads/treinamento-dados/latest.json";
+const names = {balance:"Equilíbrio",single_step:"Um passo",walk:"Marcha",track_speed:"Controle de velocidade"};
+const states = {starting:"Preparando",running:"Treinando",finished:"Concluído",criterion_unmet:"Critério pendente",stopped:"Interrompido"};
+const number = new Intl.NumberFormat("pt-BR");
+const decimal = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:3});
+const percent = new Intl.NumberFormat("pt-BR",{style:"percent",maximumFractionDigits:1});
+const colors = ["#94e9b7","#efbb79"];
+const set = (id,value) => document.getElementById(id).textContent = value;
+const chartSpecs = {
+  motion:[
+    ["Velocidade (mm/s)", [["mean_speed","Pelve",1000],["command_speed","Alvo",1000]]],
+    ["Erro de velocidade (mm/s)", [["mean_error","Erro médio",1000]]],
+    ["Apoio e quedas", [["support_transfers","Trocas de apoio"],["fell","Fração de quedas"]]],
+    ["Distância da pelve (mm)", [["distance","Avanço médio",1000]]]
+  ],
+  network:[
+    ["Retorno", [["rollout/ep_rew_mean","Treino"],["eval/mean_reward","Avaliação"]]],
+    ["Mudança da política", [["train/approx_kl","KL"],["train/clip_fraction","Clipping"]]],
+    ["Exploração", [["train/std","Desvio padrão"]]],
+    ["Qualidade do crítico", [["train/explained_variance","Variância explicada"]]],
+    ["Perda do crítico", [["train/value_loss","Perda"]]]
+  ]
+};
+function plot(group, specs, rows) {
+  const container = document.getElementById(group);
+  container.replaceChildren();
+  for (const [title, channels] of specs) {
+    const card = document.createElement("article");
+    card.className = "panel";
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("role","img");
+    canvas.setAttribute("aria-label", title + " por transição");
+    const legend = document.createElement("div");
+    legend.className = "legend";
+    for (const [i, [,label]] of channels.entries()) {
+      const entry = document.createElement("span"), dot = document.createElement("i");
+      dot.className = "swatch"; dot.style.background = colors[i];
+      entry.append(dot, label); legend.append(entry);
+    }
+    card.append(heading, canvas, legend); container.append(card);
+    const series = channels.map(([key,,scale = 1]) => rows
+      .filter(r => Number.isFinite(r[key])).map(r => [r.step,r[key]*scale]));
+    const points = series.flat();
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+    canvas.width = w*dpr; canvas.height = h*dpr;
+    const ctx = canvas.getContext("2d"); ctx.scale(dpr,dpr); ctx.font = "11px system-ui";
+    ctx.fillStyle = "#a4b9b4";
+    if (!points.length) { ctx.fillText("Aguardando dados",8,26); continue; }
+    const xmin = Math.min(...points.map(p=>p[0])), xmax = Math.max(...points.map(p=>p[0]));
+    const ymin = Math.min(...points.map(p=>p[1])), ymax = Math.max(...points.map(p=>p[1]));
+    const padding = ymin === ymax ? Math.max(.01, Math.abs(ymin)*.05) : (ymax-ymin)*.08;
+    const lower = ymin-padding, upper = ymax+padding, left = 51, bottom = h-22;
+    const x = value => left+(w-left-10)*(value-xmin)/Math.max(1,xmax-xmin);
+    const y = value => bottom-(bottom-10)*(value-lower)/(upper-lower);
+    for (let i=0;i<4;i++) {
+      const value=lower+(upper-lower)*i/3, at=y(value);
+      ctx.strokeStyle="#2b4140"; ctx.beginPath(); ctx.moveTo(left,at); ctx.lineTo(w-10,at); ctx.stroke();
+      ctx.fillStyle="#a4b9b4"; ctx.fillText(decimal.format(value),0,at+4);
+    }
+    ctx.fillText(number.format(xmin),left,h-4);
+    ctx.textAlign="right"; ctx.fillText(number.format(xmax),w-10,h-4); ctx.textAlign="left";
+    for (const [i, values] of series.entries()) {
+      if (!values.length) continue;
+      ctx.strokeStyle=colors[i]; ctx.lineWidth=2; ctx.beginPath();
+      values.forEach(([s,v],j)=>j?ctx.lineTo(x(s),y(v)):ctx.moveTo(x(s),y(v))); ctx.stroke();
+      const [end,v]=values.at(-1); ctx.fillStyle=colors[i]; ctx.beginPath(); ctx.arc(x(end),y(v),3,0,2*Math.PI); ctx.fill();
+    }
+  }
+}
+let latest;
+function display(data) {
+  latest = data;
+  const last = data.phases.at(-1), name = last ? names[last.phase] : "";
+  set("status", states[data.state] || "Sem dados");
+  set("steps", number.format(data.steps));
+  set("episodes", number.format(data.completed_episodes || 0));
+  set("updated", data.published_at ? new Date(data.published_at).toLocaleTimeString("pt-BR",{timeZoneName:"short"}) : "—");
+  const progress = document.getElementById("progress");
+  progress.max = data.planned_steps || 1; progress.value = data.steps;
+  set("notice", [name ? "Fase mais recente · " + name : "", "Atualização automática a cada 30 segundos"].filter(Boolean).join(" · "));
+  const tbody = document.getElementById("phases");
+  tbody.replaceChildren();
+  for (const row of data.phases) {
+    const tr=document.createElement("tr");
+    const mm=value=>Number.isFinite(value)?decimal.format(value*1000):"—";
+    const cells=[names[row.phase],row.boundary==="start"?"Início":"Fim",number.format(row.transitions),
+      percent.format(row.success),percent.format(row.fell),mm(row.tracking_mae),mm(row.distance_m),mm(row.confirmed_distance_m)];
+    for (const value of cells) {const cell=document.createElement("td");cell.textContent=value;tr.append(cell);}
+    tbody.append(tr);
+  }
+  plot("motion", chartSpecs.motion, data.episodes);
+  plot("network", chartSpecs.network, data.network);
+}
+async function refresh() {
+  try {
+    const response = await fetch(source + "?v=" + Math.floor(Date.now()/30000), {cache:"no-store"});
+    if (!response.ok) throw Error(response.status);
+    display(await response.json());
+  } catch {
+    if (!latest) set("status","Dados indisponíveis");
+    set("notice","Aguardando nova tentativa de atualização.");
+  }
+}
+window.addEventListener("resize",()=>{if(latest) display(latest);});
+refresh();
+setInterval(refresh,30000);
+</script>
+</body>
+</html>
