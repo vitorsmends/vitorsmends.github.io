@@ -98,12 +98,16 @@ function display(data) {
   }
   const videos = document.getElementById("videos");
   for (const row of data.phases.filter(item=>item.video)) {
-    if (Array.from(videos.querySelectorAll("video")).some(video=>video.src===row.video)) continue;
+    const playback=row.video.replace(
+      /^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\//,
+      "https://cdn.jsdelivr.net/gh/$1@$2/"
+    );
+    if (Array.from(videos.querySelectorAll("video")).some(video=>video.src===playback)) continue;
     const card=document.createElement("article"), title=document.createElement("h3");
     const video=document.createElement("video"), link=document.createElement("a");
     card.className="panel video-card";
     title.textContent=names[row.phase]+" · "+(row.boundary==="start"?"início":"fim");
-    video.controls=true; video.playsInline=true; video.preload="none"; video.src=row.video;
+    video.controls=true; video.playsInline=true; video.preload="none"; video.src=playback;
     video.setAttribute("aria-label",title.textContent);
     link.href=row.video; link.textContent="Abrir MP4";
     card.append(title,video,link); videos.append(card);
