@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RL de alto nível · Bibot</title>
+<link rel="stylesheet" href="../comparativo.css">
+</head>
+<body data-branch="treinamento-rl-altonivel-dados"><main>
+<header>
+<nav><a href="/treinamento/">Painel anterior</a><a href="/treinamento/ppo/">PPO direto</a><a href="/treinamento/rl_altonivel/">RL de alto nível</a></nav>
+<h1>RL de alto nível · Bibot</h1>
+<p>A política ajusta a transferência lateral e a altura do passo no controlador existente.</p>
+</header>
+<div class="summary" aria-live="polite">
+<div class="panel"><span class="muted">Estado</span><strong id="status">Carregando</strong></div>
+<div class="panel"><span class="muted">Transições</span><strong id="steps">—</strong></div>
+<div class="panel"><span class="muted">Episódios concluídos</span><strong id="episodes">—</strong></div>
+<div class="panel"><span class="muted">Última publicação</span><strong id="updated">—</strong></div>
+</div>
+<progress id="progress" value="0" max="1" aria-label="Progresso no orçamento de transições"></progress>
+<p id="notice"></p>
+<h2>Fases do currículo</h2>
+<div class="panel table"><table><thead><tr>
+<th>Fase</th><th>Marco</th><th>Transições</th><th>Sucesso</th><th>Gait fixo</th><th>Transferência</th><th>Elevação</th><th>Quedas</th><th>Erro (mm/s)</th>
+<th>Pelve (mm)</th><th>Passos confirmados (mm)</th>
+</tr></thead><tbody id="phases"></tbody></table></div>
+<h2>Vídeos de avaliação</h2><p id="video-status">Aguardando as gravações das fases.</p><div class="charts" id="videos"></div><h2>Controle e contato com o chão</h2>
+<div class="charts" id="motion"></div>
+<h2>Aprendizado da política</h2>
+<div class="charts" id="network"></div>
+</main>
+<script src="../comparativo.js"></script>
+</body>
+</html>
