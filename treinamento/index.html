@@ -46,7 +46,8 @@ th,td{padding:.7rem;border-bottom:1px solid var(--line)}th:first-child,td:first-
 <div class="charts" id="network"></div>
 </main>
 <script>
-const source = "https://raw.githubusercontent.com/vitorsmends/vitorsmends.github.io/refs/heads/treinamento-dados/latest.json";
+const source = "https://raw.githubusercontent.com/vitorsmends/vitorsmends.github.io/treinamento-dados/latest.json";
+const api = "https://api.github.com/repos/vitorsmends/vitorsmends.github.io/contents/latest.json?ref=treinamento-dados";
 const names = {balance:"Equilíbrio",single_step:"Um passo",walk:"Marcha",track_speed:"Controle de velocidade"};
 const states = {starting:"Preparando",running:"Treinando",finished:"Concluído",criterion_unmet:"Critério pendente",stopped:"Interrompido"};
 const number = new Intl.NumberFormat("pt-BR");
@@ -118,6 +119,7 @@ function plot(group, specs, rows) {
   }
 }
 let latest;
+let lastApiRequest = 0;
 function display(data) {
   latest = data;
   const last = data.phases.at(-1), name = last ? names[last.phase] : "";
@@ -127,7 +129,7 @@ function display(data) {
   set("updated", data.published_at ? new Date(data.published_at).toLocaleTimeString("pt-BR",{timeZoneName:"short"}) : "—");
   const progress = document.getElementById("progress");
   progress.max = data.planned_steps || 1; progress.value = data.steps;
-  set("notice", [name ? "Fase mais recente · " + name : "", "Atualização automática a cada 30 segundos"].filter(Boolean).join(" · "));
+  set("notice", [name ? "Fase mais recente · " + name : "", "Consulta a cada 30 segundos"].filter(Boolean).join(" · "));
   const tbody = document.getElementById("phases");
   tbody.replaceChildren();
   for (const row of data.phases) {
@@ -141,11 +143,28 @@ function display(data) {
   plot("motion", chartSpecs.motion, data.episodes);
   plot("network", chartSpecs.network, data.network);
 }
+function accept(data) {
+  if (!latest || (data.published_at || "") >= (latest.published_at || "")) display(data);
+}
 async function refresh() {
+  if (Date.now() - lastApiRequest >= 75000) {
+    lastApiRequest = Date.now();
+    try {
+      const response = await fetch(api, {cache:"no-store"});
+      if (response.ok) {
+        const blob = await response.json();
+        const bytes = Uint8Array.from(atob(blob.content), c => c.charCodeAt(0));
+        accept(JSON.parse(new TextDecoder().decode(bytes)));
+        return;
+      }
+    } catch {
+      // The CDN remains available if the API is temporarily rate-limited.
+    }
+  }
   try {
-    const response = await fetch(source + "?v=" + Math.floor(Date.now()/30000), {cache:"no-store"});
+    const response = await fetch(source, {cache:"no-store"});
     if (!response.ok) throw Error(response.status);
-    display(await response.json());
+    accept(await response.json());
   } catch {
     if (!latest) set("status","Dados indisponíveis");
     set("notice","Aguardando nova tentativa de atualização.");
