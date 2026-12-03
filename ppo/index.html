@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bibot · PPO de alto nível</title>
+<link rel="stylesheet" href="../treinamento/comparativo.css">
+<script defer src="painel.js"></script>
+<style>
+  .run-status { color: #b9c8c2; }
+  small { display: block; margin-top: .4rem; }
+  canvas { width: 100%; height: 240px; display: block; }
+  caption { text-align: left; padding: .5rem 0; }
+</style>
+</head>
+<body><main>
+<header>
+<nav><a href="/">Portfólio</a><a href="/treinamento/">Outras execuções</a></nav>
+<h1>Bibot · PPO de alto nível</h1>
+<p>A política ajusta a transferência de peso e a elevação do pé. O controlador padrão segue a velocidade pedida e comanda as seis juntas.</p>
+<p class="run-status" id="status" role="status">Carregando dados da execução…</p>
+</header>
+<div class="summary">
+ <div class="panel"><span>Melhor distância confirmada</span><strong id="distance">—</strong><small id="distance-context"></small></div>
+ <div class="panel"><span>Episódios sem queda</span><strong id="upright">—</strong><small>Na avaliação mais recente</small></div>
+ <div class="panel"><span>Chegaram à meta sem cair</span><strong id="success">—</strong><small id="goal"></small></div>
+ <div class="panel"><span>Passos válidos</span><strong id="steps">—</strong><small>Somados na avaliação mais recente</small></div>
+</div>
+<h2>Distância ao longo do treino</h2>
+<p>Melhor avanço confirmado em cada avaliação, limitado pelo avanço da pelve e das pegadas.</p>
+<div class="panel"><canvas id="trend" role="img" aria-label="Histórico da melhor distância confirmada em centímetros"></canvas></div>
+<h2>Última avaliação por velocidade</h2>
+<div class="panel table"><table>
+<thead><tr><th>Comando (cm/s)</th><th>Velocidade média confirmada (cm/s)</th><th>Melhor avanço (cm)</th><th>Passos válidos</th><th>Sem queda</th><th>Meta atingida</th></tr></thead>
+<tbody id="speeds"></tbody>
+</table></div>
+<small id="baseline"></small>
+</main></body></html>
