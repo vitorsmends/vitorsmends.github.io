@@ -115,6 +115,24 @@ function display(data) {
     card.append(title,video,link); videos.append(card);
   }
   document.getElementById("video-status").hidden=Boolean(videos.children.length);
+  if (data.pipeline === "roadrunner") {
+    tbody.closest(".table").hidden = true;
+    tbody.closest(".table").previousElementSibling.hidden = true;
+    videos.previousElementSibling.previousElementSibling.hidden = true;
+    document.getElementById("video-status").hidden = true;
+    plot("motion", [
+      ["Passos válidos por avaliação", [["valid_steps","Passos por episódio"]]],
+      ["Avanço (mm)", [["pelvis_m","Pelve",1000],["footprints_m","Pegadas",1000]]],
+      ["Resultados (%)", [["fell","Quedas",100],["success","Sucesso",100]]]
+    ], data.episodes);
+    plot("network", [
+      ["Retorno", [["rollout/ep_rew_mean","Treino"]]],
+      ["Perdas", [["train/value_loss","Crítico"],["train/mirror_loss","Simetria"]]],
+      ["KL", [["train/approx_kl","KL"]]],
+      ["Transições por segundo", [["time/transitions_per_second","Vazão"]]]
+    ], data.network);
+    return;
+  }
   plot("motion", chartSpecs.motion, data.episodes);
   plot("network", chartSpecs.network, data.network);
 }
