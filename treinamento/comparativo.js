@@ -2,7 +2,7 @@
 const branch = document.body.dataset.branch;
 const source = `https://raw.githubusercontent.com/vitorsmends/vitorsmends.github.io/${branch}/latest.json`;
 const api = `https://api.github.com/repos/vitorsmends/vitorsmends.github.io/contents/latest.json?ref=${branch}`;
-const names = {balance:"Equilíbrio",transfer:"Transferir peso",lift:"Levantar e pousar",short_step:"Passo curto",single_step:"Um passo",walk:"Marcha",track_speed:"Controle de velocidade"};
+const names = {balance:"Equilíbrio",transfer:"Transferir peso",lift:"Levantar e pousar",short_step:"Passo curto",single_step:"Um passo",alternate:"Dois passos alternados",walk:"Marcha",track_speed:"Controle de velocidade"};
 const states = {starting:"Preparando",running:"Treinando",finished:"Concluído",criterion_unmet:"Critério pendente",stopped:"Interrompido"};
 const number = new Intl.NumberFormat("pt-BR");
 const decimal = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:3});
@@ -90,7 +90,9 @@ function display(data) {
     const tr=document.createElement("tr");
     const mm=value=>Number.isFinite(value)?decimal.format(value*1000):"—";
     const cells=[names[row.phase],row.boundary==="start"?"Início":"Fim",number.format(row.transitions),
-      percent.format(row.success), row.fixed_gait ? percent.format(row.fixed_gait.success) : "—",
+      Number.isFinite(row.right) && Number.isFinite(row.left)
+        ? percent.format(row.success) + " (D " + percent.format(row.right) + " · E " + percent.format(row.left) + ")"
+        : percent.format(row.success), row.fixed_gait ? percent.format(row.fixed_gait.success) : "—",
       percent.format(row.transfer_rate || 0), percent.format(row.lift_rate || 0),
       percent.format(row.fell),mm(row.tracking_mae),mm(row.distance_m),mm(row.confirmed_distance_m)];
     for (const value of cells) {const cell=document.createElement("td");cell.textContent=value;tr.append(cell);}
