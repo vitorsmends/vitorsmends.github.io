@@ -64,7 +64,8 @@ function render(data) {
   const labels = {running:"Treinando", finished:"Concluído", stopped:"Interrompido"};
   const goal = data.goal_m * 100;
   const update = last ? " · Avaliação "+last.update+" de "+data.planned_updates+" atualizações" : " · Aguardando avaliação";
-  show("status", labels[data.state]+update+" · "+data.run);
+  const motors = data.motors ? " · "+data.motors+" juntas" : "";
+  show("status", labels[data.state]+motors+update+" · "+data.run);
   show("goal", "Meta de "+number.format(goal)+" cm em um episódio");
   show("distance", episodes.length ? number.format(best(episodes))+" cm" : "—");
   show("distance-context", rows.length ? "Recorde do treino: "+number.format(Math.max(...rows.map(row => best(row.evaluation))))+" cm" : "");
